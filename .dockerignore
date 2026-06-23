@@ -1,0 +1,8 @@
+notebooks/
+scripts/
+.git/
+.gitignore
+README.md
+report.md
+__pycache__/
+*.pyc

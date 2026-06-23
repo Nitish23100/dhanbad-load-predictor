@@ -3,24 +3,12 @@ import time
 import pandas as pd
 import numpy as np
 import xgboost as xgb
+import uvicorn
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-
-# Initialize FastAPI app
-app = FastAPI(
-    title="Apex Power Forecasting API",
-    description="Intelligent Power Demand Forecasting for Apex Power & Utilities",
-    version="1.0.0"
-)
-
-# Enable CORS for the future frontend
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 # Global variables for models and data
 models = {'F1_132KV_PowerConsumption': {}, 'F2_132KV_PowerConsumption': {}, 'F3_132KV_PowerConsumption': {}}
@@ -42,8 +30,8 @@ weather_holiday_cols = [
 
 origin_feature_cols = []
 
-@app.on_event("startup")
-async def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global df_features, df_holidays, origin_feature_cols
     print("Initializing APU Forecasting API...")
     
@@ -89,6 +77,34 @@ async def startup_event():
                 print(f"Warning: Model not found at {model_path}")
                 
     print(f"Startup complete in {time.time() - start:.2f} seconds.")
+    
+    yield
+    
+    print("Shutting down APU Forecasting API...")
+
+# Initialize FastAPI app
+app = FastAPI(
+    title="Apex Power Forecasting API",
+    description="Intelligent Power Demand Forecasting for Apex Power & Utilities",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# Enable CORS for the future frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+os.makedirs("app/static", exist_ok=True)
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+@app.get("/")
+def read_index():
+    return FileResponse("app/static/index.html")
 
 @app.get("/api/health")
 def health_check():
@@ -154,8 +170,6 @@ def get_forecast(origin: str = "2017-12-01T00:00:00"):
         "total": []
     }
     
-    # For speed, pre-collect the feature matrices for all 144 steps
-    # We will just predict all at once in a list
     X_rows = []
     
     for h in range(1, MAX_HORIZON + 1):
@@ -183,3 +197,6 @@ def get_forecast(origin: str = "2017-12-01T00:00:00"):
     results["total"] = [sum(x) for x in zip(results["F1"], results["F2"], results["F3"])]
     
     return results
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

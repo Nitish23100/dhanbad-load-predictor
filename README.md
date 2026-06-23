@@ -21,8 +21,21 @@ We are following a structured phase-by-phase development approach:
   - Utilized a **Direct Multi-Output Strategy** to train 144 independent XGBoost models per feeder (432 models total) to prevent recursive error compounding over the 24-hour horizon. Achieved MAPE scores of 3.16% and 4.12% for Feeders 1 and 2 respectively.
 - **Phase 7: Backend API (FastAPI)** ✅
   - Implemented `/api/forecast`, `/api/weather`, and `/api/holidays` endpoints that load the 432 trained models at startup and serve 24-hour forecast data securely over REST.
+- **Phase 8: Frontend Dashboard & Docker Deployment** ✅
+  - Built an interactive, single-page UI dashboard using Vanilla CSS (glassmorphism design) and Chart.js to visualize the 24-hour forecasts. Packaged the entire application stack into a `Dockerfile`.
 
-## Repository Structure
+## Running the Application
+
+### Option 1: Native Python
+1. Ensure Python 3.11+ is installed.
+2. Install dependencies: `pip install -r requirements.txt`
+3. Run the server: `python app/main.py`
+4. Visit `http://localhost:8000` in your browser.
+
+### Option 2: Docker
+1. Build the image: `docker build -t apex-power-forecast .`
+2. Run the container: `docker run -p 8000:8000 apex-power-forecast`
+3. Visit `http://localhost:8000` in your browser.
 
 ```
 ├── data/                    # Raw CSVs and processed feature datasets

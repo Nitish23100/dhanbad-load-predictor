@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apex Power Demand Forecasting</title>
+    <!-- Modern Typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Chart.js for visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --panel-border: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-primary: #3b82f6;
+            --accent-secondary: #10b981;
+            --accent-tertiary: #f59e0b;
+            --accent-total: #8b5cf6;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #020617 0%, #0f172a 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 1.5rem 2rem;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--panel-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        input[type="datetime-local"] {
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        input[type="datetime-local"]:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+
+        button {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border: none;
+            padding: 0.5rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .container {
+            padding: 2rem;
+            flex-grow: 1;
+            display: grid;
+            grid-template-columns: 3fr 1fr;
+            grid-template-rows: auto 1fr;
+            gap: 1.5rem;
+            max-width: 1600px;
+            margin: 0 auto;
+            width: calc(100% - 4rem);
+        }
+
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Weather Cards */
+        .weather-grid {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+        }
+
+        .weather-card {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            transition: transform 0.3s ease;
+        }
+
+        .weather-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .weather-card h3 {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .weather-card .value {
+            font-size: 1.8rem;
+            font-weight: 800;
+        }
+
+        /* Main Chart Area */
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+
+        .main-chart-panel {
+            grid-column: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .panel-header h2 {
+            margin: 0;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        /* Holidays Area */
+        .holidays-panel {
+            grid-column: 2;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .holidays-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+            max-height: 400px;
+        }
+
+        .holiday-item {
+            padding: 1rem;
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .holiday-item:last-child {
+            border-bottom: none;
+        }
+
+        .holiday-date {
+            font-size: 0.8rem;
+            color: var(--accent-primary);
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .holiday-name {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .holiday-type {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.1rem 0.5rem;
+            border-radius: 4px;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .loading-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid var(--panel-border);
+            border-top-color: var(--accent-primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="loading-overlay" id="loading">
+        <div class="spinner"></div>
+    </div>
+
+    <header>
+        <h1>Apex Power Demand Forecasting</h1>
+        <div class="controls">
+            <label for="origin-date" style="color: var(--text-secondary); font-size: 0.9rem;">Forecast Origin:</label>
+            <input type="datetime-local" id="origin-date" value="2017-12-01T00:00">
+            <button onclick="generateForecast()">Generate 24h Forecast</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Weather Overview (Averages for next 24h) -->
+        <div class="weather-grid" id="weather-grid">
+            <div class="glass-panel weather-card">
+                <h3>Avg Temperature</h3>
+                <div class="value" id="val-temp">-- °C</div>
+            </div>
+            <div class="glass-panel weather-card">
+                <h3>Avg Humidity</h3>
+                <div class="value" id="val-hum">-- %</div>
+            </div>
+            <div class="glass-panel weather-card">
+                <h3>Avg Wind Speed</h3>
+                <div class="value" id="val-wind">-- km/h</div>
+            </div>
+            <div class="glass-panel weather-card">
+                <h3>Avg Cloud Cover</h3>
+                <div class="value" id="val-cloud">-- %</div>
+            </div>
+        </div>
+
+        <!-- Main Forecast Chart -->
+        <div class="glass-panel main-chart-panel">
+            <div class="panel-header">
+                <h2>Demand Forecast (Next 24 Hours)</h2>
+            </div>
+            <div class="chart-container">
+                <canvas id="forecastChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Holidays Context -->
+        <div class="glass-panel holidays-panel">
+            <div class="panel-header">
+                <h2>Upcoming Holidays (2017)</h2>
+            </div>
+            <ul class="holidays-list" id="holidays-list">
+                <!-- Populated by JS -->
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let forecastChartInstance = null;
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchHolidays();
+            generateForecast();
+        });
+
+        async function fetchHolidays() {
+            try {
+                const res = await fetch('/api/holidays');
+                const data = await res.json();
+                const list = document.getElementById('holidays-list');
+                list.innerHTML = '';
+                
+                // Show upcoming holidays (filter to those after Nov 1 to save space)
+                const upcoming = data.filter(h => h.Date >= '2017-11-01');
+                
+                upcoming.forEach(h => {
+                    list.innerHTML += `
+                        <li class="holiday-item">
+                            <div class="holiday-date">${h.Date}</div>
+                            <div class="holiday-name">${h.Holiday_Name}</div>
+                            <div class="holiday-type">${h.Holiday_Type}</div>
+                        </li>
+                    `;
+                });
+            } catch(e) {
+                console.error("Failed to load holidays", e);
+            }
+        }
+
+        async function generateForecast() {
+            const originInput = document.getElementById('origin-date').value;
+            // Append :00 to format properly
+            const origin = originInput.length === 16 ? originInput + ':00' : originInput;
+            
+            document.getElementById('loading').classList.add('active');
+
+            try {
+                // Fetch Weather
+                const weatherRes = await fetch(`/api/weather?origin=${origin}`);
+                if (!weatherRes.ok) throw new Error(await weatherRes.text());
+                const weatherData = await weatherRes.json();
+                
+                // Update Weather Cards (Calculate averages)
+                const avg = arr => (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(1);
+                document.getElementById('val-temp').innerText = avg(weatherData.temperature) + ' °C';
+                document.getElementById('val-hum').innerText = avg(weatherData.humidity) + ' %';
+                document.getElementById('val-wind').innerText = avg(weatherData.wind_speed) + ' km/h';
+                document.getElementById('val-cloud').innerText = avg(weatherData.cloud_cover) + ' %';
+
+                // Fetch Forecast
+                const forecastRes = await fetch(`/api/forecast?origin=${origin}`);
+                if (!forecastRes.ok) throw new Error(await forecastRes.text());
+                const forecastData = await forecastRes.json();
+                
+                renderChart(forecastData);
+
+            } catch (error) {
+                alert("Error fetching data: " + error.message);
+                console.error(error);
+            } finally {
+                document.getElementById('loading').classList.remove('active');
+            }
+        }
+
+        function renderChart(data) {
+            const ctx = document.getElementById('forecastChart').getContext('2d');
+            
+            // Format timestamps for X axis (HH:MM)
+            const labels = data.timestamps.map(ts => {
+                const d = new Date(ts);
+                return d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            });
+
+            if (forecastChartInstance) {
+                forecastChartInstance.destroy();
+            }
+
+            // Dark theme chart configuration
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.font.family = 'Inter';
+
+            forecastChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Total Demand (MW)',
+                            data: data.total,
+                            borderColor: '#8b5cf6',
+                            backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 0,
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: 'Feeder 1 (MW)',
+                            data: data.F1,
+                            borderColor: '#3b82f6',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.4,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Feeder 2 (MW)',
+                            data: data.F2,
+                            borderColor: '#10b981',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.4,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Feeder 3 (MW)',
+                            data: data.F3,
+                            borderColor: '#f59e0b',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.4,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                padding: 20
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#e2e8f0',
+                            borderColor: 'rgba(255,255,255,0.1)',
+                            borderWidth: 1,
+                            padding: 12
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)',
+                                drawBorder: false,
+                            },
+                            title: {
+                                display: true,
+                                text: 'Power Demand (MW)',
+                                color: '#94a3b8'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)',
+                                drawBorder: false,
+                            },
+                            ticks: {
+                                maxTicksLimit: 12
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
