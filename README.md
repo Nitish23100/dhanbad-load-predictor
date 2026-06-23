@@ -1,0 +1,41 @@
+# Intelligent Power Demand Forecasting
+
+## Project Overview
+This project is an Intelligent Power Demand Forecasting proof-of-concept developed for **Apex Power & Utilities (APU)**. The primary objective is to predict electricity demand for every 10-minute block of the day (144 blocks total / 24 hours) across three 132 KV feeders located in Dhanbad, Jharkhand, India.
+
+## Current Progress & Phases
+
+We are following a structured phase-by-phase development approach:
+
+- **Phase 1: Data Loading & Datetime Validation** ✅ 
+  - Validated chronological order, checked for gaps, and asserted data integrity.
+- **Phase 2: Exploratory Data Analysis (EDA) & Outlier Handling** ✅ 
+  - Investigated temperature seasonality, day/night cycles, and treated negative/zero power anomalies.
+- **Phase 3: Weather API Integration** ✅
+  - Integrated the **Open-Meteo Archive API** to retrieve historical weather parameters (Temperature, Humidity, Wind Speed, and Cloud Cover) without needing an API key.
+- **Phase 4: Holiday Calendar Sourcing** ✅
+  - Sourced localized holidays specific to Dhanbad and the state of Jharkhand.
+- **Phase 5: Feature Engineering** ✅
+  - Generated time/calendar features, rolling window statistics, lag variables, and weather interaction features (67 features total).
+- **Phase 6: Multi-Step Forecasting Strategy & Model Training** 🔄 *(In Progress)*
+  - Utilizing a **Direct Multi-Output Strategy** to train 144 independent XGBoost models per feeder (432 models total) to prevent recursive error compounding over the 24-hour horizon.
+
+## Repository Structure
+
+```
+├── data/                    # Raw CSVs and processed feature datasets
+├── models/                  # (Git ignored) Trained XGBoost model JSON artifacts
+├── notebooks/               # Jupyter notebooks for EDA and testing
+├── scripts/
+│   ├── phase1_validation.py # Data structural and physical validation
+│   ├── phase3_weather.py    # Open-Meteo API fetching and caching
+│   ├── phase5_features.py   # Feature engineering pipeline
+│   └── phase6_modeling.py   # XGBoost multi-model training script
+├── README.md                # Project documentation
+└── .gitignore               # Ignored files and model artifacts
+```
+
+## How to Run
+Currently, the pipeline is executed via the Python scripts in the `scripts/` directory in sequential order. A fully integrated Docker container and API/Frontend will be available in later phases (Phase 7 & 8).
+
+> **Note:** This `README.md` will be updated iteratively as new phases are completed and pushed to GitHub.

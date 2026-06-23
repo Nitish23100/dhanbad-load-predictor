@@ -1,0 +1,33 @@
+date,name,type,multi_day
+2017-01-14,Makar Sankranti / Tusu Parab,state/regional,N
+2017-01-26,Republic Day,national,N
+2017-02-24,Maha Shivaratri,religious,N
+2017-03-12,Holi (Holika Dahan),religious,Y
+2017-03-13,Holi (Dhulandi),religious,Y
+2017-03-31,Sarhul,state/tribal,N
+2017-04-04,Ram Navami,religious,N
+2017-04-09,Mahavir Jayanti,religious,N
+2017-04-14,Good Friday / Ambedkar Jayanti,national/religious,N
+2017-05-01,May Day / Maharashtra Day,national,N
+2017-05-10,Buddha Purnima,religious,N
+2017-06-26,Eid-ul-Fitr,religious,Y
+2017-06-27,Eid-ul-Fitr Holiday,religious,Y
+2017-08-15,Independence Day,national,N
+2017-09-02,Eid-ul-Adha (Bakrid),religious,N
+2017-09-03,Karma Puja,state/tribal,N
+2017-09-26,Durga Puja (Shashthi),state/religious,Y
+2017-09-27,Durga Puja (Saptami),state/religious,Y
+2017-09-28,Durga Puja (Ashtami),state/religious,Y
+2017-09-29,Durga Puja (Navami),state/religious,Y
+2017-09-30,Dussehra (Vijayadashami),national/religious,N
+2017-10-02,Gandhi Jayanti,national,N
+2017-10-18,Diwali (Choti Diwali),religious,Y
+2017-10-19,Diwali (Lakshmi Puja),religious,Y
+2017-10-20,Govardhan Puja / Bhai Dooj,religious,Y
+2017-10-24,Chhath Puja (Nahay Khay),state/religious,Y
+2017-10-25,Chhath Puja (Kharna),state/religious,Y
+2017-10-26,Chhath Puja (Sandhya Arghya),state/religious,Y
+2017-10-27,Chhath Puja (Usha Arghya),state/religious,Y
+2017-11-15,Jharkhand Foundation Day / Birsa Munda Jayanti,state,N
+2017-12-02,Milad-un-Nabi,religious,N
+2017-12-25,Christmas,national/religious,N
