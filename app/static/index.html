@@ -1,493 +1,1028 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Apex Power Demand Forecasting</title>
-    <!-- Modern Typography -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
-    <!-- Chart.js for visualizations -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        :root {
-            --bg-color: #0f172a;
-            --panel-bg: rgba(30, 41, 59, 0.7);
-            --panel-border: rgba(255, 255, 255, 0.1);
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --accent-primary: #3b82f6;
-            --accent-secondary: #10b981;
-            --accent-tertiary: #f59e0b;
-            --accent-total: #8b5cf6;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APEX POWER | Control Center</title>
+  <meta name="description" content="Real-time 24-hour power demand forecasting dashboard for Dhanbad, Jharkhand." />
 
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: 'Inter', sans-serif;
-            background: linear-gradient(135deg, #020617 0%, #0f172a 100%);
-            color: var(--text-primary);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 
-        header {
-            padding: 1.5rem 2rem;
-            background: rgba(15, 23, 42, 0.8);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--panel-border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
+  <style>
+    /* ─────────── Design Tokens ─────────── */
+    :root {
+      --bg:              #101416;
+      --surface:         #1d2022;
+      --surface-low:     #191c1e;
+      --surface-high:    #272a2d;
+      --surface-highest: #323538;
+      --outline-variant: #44474a;
+      --outline:         #8f9194;
+      --on-bg:           #e0e3e6;
+      --on-surface:      #e0e3e6;
+      --on-surface-var:  #c5c6ca;
+      --primary:         #c3c7cc;
+      --secondary:       #ffb956;
+      --tertiary:        #7cd6c8;
+      --tertiary-cont:   #001c18;
+      --error:           #ffb4ab;
+      --error-cont:      #93000a;
 
-        header h1 {
-            margin: 0;
-            font-size: 1.5rem;
-            font-weight: 800;
-            background: linear-gradient(to right, #60a5fa, #a78bfa);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
+      --f1: #22d3ee;  /* cyan   */
+      --f2: #a855f7;  /* purple */
+      --f3: #34d399;  /* emerald*/
+      --total: #ffb956; /* amber */
+    }
 
-        .controls {
-            display: flex;
-            gap: 1rem;
-            align-items: center;
-        }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
 
-        input[type="datetime-local"] {
-            background: rgba(15, 23, 42, 0.5);
-            border: 1px solid var(--panel-border);
-            color: var(--text-primary);
-            padding: 0.5rem 1rem;
-            border-radius: 8px;
-            font-family: 'Inter', sans-serif;
-            outline: none;
-            transition: all 0.3s ease;
-        }
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--on-bg);
+      -webkit-font-smoothing: antialiased;
+    }
 
-        input[type="datetime-local"]:focus {
-            border-color: var(--accent-primary);
-            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
-        }
+    /* ─────────── Layout ─────────── */
+    .app-shell   { display: flex; flex-direction: column; height: 100vh; }
+    .app-topbar  { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 16px; background: var(--bg); border-bottom: 1px solid var(--outline-variant); flex-shrink: 0; gap: 16px; z-index: 50; }
+    .app-body    { display: flex; flex: 1; overflow: hidden; }
+    .app-sidebar { display: flex; flex-direction: column; width: 220px; background: var(--surface); border-right: 1px solid var(--outline-variant); flex-shrink: 0; padding: 16px 0; z-index: 40; }
+    .app-main    { flex: 1; overflow: hidden; position: relative; }
 
-        button {
-            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-            color: white;
-            border: none;
-            padding: 0.5rem 1.5rem;
-            border-radius: 8px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
+    /* ─────────── Page Views ─────────── */
+    .page { position: absolute; inset: 0; overflow-y: auto; display: none; }
+    .page.active { display: flex; flex-direction: column; }
 
-        button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
-        }
+    /* ─────────── Topbar ─────────── */
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .health-chip { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid rgba(124,214,200,.2); background: var(--tertiary-cont); color: var(--tertiary); font-size: 11px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
+    .origin-container { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .origin-help-text { font-size: 10px; font-weight: 700; color: var(--secondary); letter-spacing: 0.05em; text-transform: uppercase; }
+    .origin-wrap { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: rgba(255,185,86,0.1); border: 1px solid var(--secondary); border-radius: 4px; box-shadow: 0 0 10px rgba(255,185,86,0.1); transition: all 0.2s; cursor: pointer; }
+    .origin-wrap:hover { background: rgba(255,185,86,0.15); box-shadow: 0 0 15px rgba(255,185,86,0.2); }
+    .origin-wrap input[type="datetime-local"] { background: transparent; border: none; outline: none; color: var(--secondary); font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .submit-date-btn { display: flex; align-items: center; justify-content: center; background: var(--secondary); color: var(--bg); border: none; border-radius: 4px; width: 34px; cursor: pointer; font-size: 14px; transition: background 0.2s; }
+    .submit-date-btn:hover { background: #ffc97a; }
+    .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--secondary); animation: pulse 2s infinite; flex-shrink: 0; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
 
-        .container {
-            padding: 2rem;
-            flex-grow: 1;
-            display: grid;
-            grid-template-columns: 3fr 1fr;
-            grid-template-rows: auto 1fr;
-            gap: 1.5rem;
-            max-width: 1600px;
-            margin: 0 auto;
-            width: calc(100% - 4rem);
-        }
+    /* ─────────── Sidebar ─────────── */
+    .sidebar-brand { padding: 0 20px 16px; border-bottom: 1px solid var(--outline-variant); margin-bottom: 8px; }
+    .sidebar-brand h2 { font-size: 14px; font-weight: 600; }
+    .sidebar-brand p  { font-size: 11px; color: var(--on-surface-var); font-family: 'IBM Plex Mono', monospace; }
+    .nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; border-left: 2px solid transparent; color: var(--on-surface-var); transition: background .1s, color .1s; user-select: none; }
+    .nav-item:hover  { background: var(--surface-high); color: var(--on-surface); }
+    .nav-item.active { background: var(--tertiary-cont); color: var(--tertiary); border-left-color: var(--secondary); }
+    .nav-item .material-symbols-outlined { font-size: 18px; }
 
-        .glass-panel {
-            background: var(--panel-bg);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid var(--panel-border);
-            border-radius: 16px;
-            padding: 1.5rem;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-        }
+    /* ─────────── Utility ─────────── */
+    .label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--on-surface-var); }
+    .mono  { font-family: 'IBM Plex Mono', monospace; }
+    .panel { background: var(--surface); border: 1px solid var(--outline-variant); }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--surface-high); border-bottom: 1px solid var(--outline-variant); }
+    .panel-header h3 { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .divider { border: none; border-top: 1px solid var(--outline-variant); }
 
-        /* Weather Cards */
-        .weather-grid {
-            grid-column: 1 / -1;
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 1rem;
-        }
+    /* ─────────── Scrollbar ─────────── */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--outline-variant); border-radius: 2px; }
 
-        .weather-card {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-            transition: transform 0.3s ease;
-        }
+    /* ════════════════════════════════════
+       PAGE 1 — LOAD FORECAST
+    ════════════════════════════════════ */
+    #page-forecast { flex-direction: row !important; overflow: hidden !important; }
+    .forecast-left  { flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--outline-variant); overflow: hidden; }
+    .forecast-right { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; }
 
-        .weather-card:hover {
-            transform: translateY(-5px);
-        }
+    /* Chart header */
+    .chart-header { padding: 12px 16px; border-bottom: 1px solid var(--outline-variant); background: var(--surface-low); display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
+    .chart-title  { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+    .chart-title small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--on-surface-var); margin-bottom: 2px; }
 
-        .weather-card h3 {
-            margin: 0;
-            font-size: 0.9rem;
-            color: var(--text-secondary);
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
+    /* Feeder toggles */
+    .toggle-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .feeder-toggle { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--outline-variant); background: var(--surface-highest); cursor: pointer; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--on-surface); transition: opacity .15s, background .15s; user-select: none; }
+    .feeder-toggle.muted { opacity: .35; background: var(--surface); }
+    .feeder-toggle .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
-        .weather-card .value {
-            font-size: 1.8rem;
-            font-weight: 800;
-        }
+    /* Chart canvas */
+    .chart-wrap { flex: 1; position: relative; min-height: 0; padding: 12px 16px; }
+    .chart-error { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(16,20,22,.85); z-index: 10; }
+    .chart-error.visible { display: flex; }
+    .chart-error p { font-size: 12px; color: var(--on-surface-var); max-width: 320px; text-align: center; }
 
-        /* Main Chart Area */
-        .chart-container {
-            position: relative;
-            height: 400px;
-            width: 100%;
-        }
+    /* Stats strip */
+    .stat-strip { display: grid; grid-template-columns: repeat(3,1fr); border-top: 1px solid var(--outline-variant); flex-shrink: 0; }
+    .stat-cell { padding: 12px 14px; border-right: 1px solid var(--outline-variant); }
+    .stat-cell:last-child { border-right: none; }
+    .stat-val { font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 500; letter-spacing: -.01em; }
+    .stat-unit { font-size: 11px; color: var(--on-surface-var); margin-left: 4px; }
 
-        .main-chart-panel {
-            grid-column: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-        }
+    /* Right column */
+    .weather-panel { padding: 12px 14px; border-bottom: 1px solid var(--outline-variant); flex-shrink: 0; }
+    .weather-now   { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+    .weather-temp  { font-family: 'IBM Plex Mono', monospace; font-size: 28px; font-weight: 500; }
+    .weather-sub   { font-size: 12px; color: var(--on-surface-var); }
+    .weather-icon  { font-size: 2.4rem; }
+    .weather-strip { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
+    .w-chip { flex-shrink: 0; width: 58px; background: var(--surface-high); border: 1px solid var(--outline-variant); padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .w-chip .wtime { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--on-surface-var); }
+    .w-chip .wtemp { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500; }
+    .w-chip .whum  { font-size: 10px; color: var(--tertiary); }
 
-        .panel-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 0.5rem;
-        }
+    /* Holidays mini list */
+    .hol-mini-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: var(--surface-high); border-bottom: 1px solid var(--outline-variant); flex-shrink: 0; }
+    .hol-mini-list { flex: 1; overflow-y: auto; }
+    .hol-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-bottom: 1px solid var(--outline-variant); }
+    .hol-date { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--on-surface-var); min-width: 38px; padding-top: 1px; }
+    .hol-name { font-size: 12px; font-weight: 500; line-height: 1.35; }
+    .hol-type { font-size: 10px; color: var(--on-surface-var); }
+    .hol-badge { display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: .06em; padding: 1px 5px; border: 1px solid; margin-top: 2px; }
+    .badge-national   { color: var(--tertiary); border-color: var(--tertiary); }
+    .badge-religious  { color: var(--secondary); border-color: var(--secondary); }
+    .badge-state      { color: var(--primary); border-color: var(--outline-variant); }
 
-        .panel-header h2 {
-            margin: 0;
-            font-size: 1.2rem;
-            font-weight: 600;
-        }
+    /* ════════════════════════════════════
+       PAGE 2 — WEATHER OPS
+    ════════════════════════════════════ */
+    #page-weather { padding: 16px; gap: 12px; background: #191c1e; overflow-y: auto !important; display: none; }
+    #page-weather.active { display: grid !important; grid-template-columns: 1fr; }
+    @media (min-width: 900px) { #page-weather.active { grid-template-columns: 1fr 1fr; } }
+    @media (min-width: 1300px) { #page-weather.active { grid-template-columns: 1fr 1fr 1fr; } }
 
-        /* Holidays Area */
-        .holidays-panel {
-            grid-column: 2;
-            display: flex;
-            flex-direction: column;
-        }
-        
-        .holidays-list {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            overflow-y: auto;
-            max-height: 400px;
-        }
+    .weather-card { background: var(--surface); border: 1px solid var(--outline-variant); display: flex; flex-direction: column; }
+    .weather-card canvas { flex: 1; min-height: 160px; padding: 12px 12px 6px; }
 
-        .holiday-item {
-            padding: 1rem;
-            border-bottom: 1px solid var(--panel-border);
-        }
+    .full-col { grid-column: 1 / -1; }
+    .hol-table { width: 100%; border-collapse: collapse; }
+    .hol-table th { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--on-surface-var); padding: 8px 14px; text-align: left; border-bottom: 1px solid var(--outline-variant); background: var(--surface-high); }
+    .hol-table td { padding: 10px 14px; border-bottom: 1px solid var(--outline-variant); font-size: 13px; vertical-align: middle; }
+    .hol-table tr:hover td { background: var(--surface-high); }
+    .in-window { background: rgba(255,185,86,.06) !important; }
+    .in-window td:first-child { border-left: 2px solid var(--secondary); }
 
-        .holiday-item:last-child {
-            border-bottom: none;
-        }
+    /* ════════════════════════════════════
+       PAGE 3 — SYSTEM CONFIG
+    ════════════════════════════════════ */
+    #page-system { padding: 20px; gap: 16px; background: var(--bg); overflow-y: auto !important; display: none; }
+    #page-system.active { display: flex !important; flex-direction: column; }
+    .sys-grid { display: grid; gap: 16px; }
+    @media (min-width: 900px) { .sys-grid { grid-template-columns: 2fr 1fr; } }
+    .endpoint-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--outline-variant); transition: background .1s; }
+    .endpoint-row:hover { background: var(--surface-highest); }
+    .endpoint-tag { font-family: 'IBM Plex Mono', monospace; font-size: 12px; background: var(--bg); border: 1px solid var(--outline-variant); padding: 2px 8px; }
+    .status-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+    .latency { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 500; }
+    .ok   { color: var(--tertiary); }
+    .warn { color: var(--secondary); }
+    .down { color: var(--error); }
+    .sparkbar-row { display: flex; gap: 1px; align-items: flex-end; height: 20px; }
+    .sparkbar-row div { width: 6px; min-height: 2px; }
+    .ping-btn { padding: 4px 12px; border: 1px solid var(--outline-variant); background: transparent; color: var(--on-surface); font-size: 10px; font-weight: 700; letter-spacing: .08em; cursor: pointer; font-family: 'IBM Plex Mono', monospace; }
+    .ping-btn:hover { background: var(--surface-high); }
+    .model-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--outline-variant); }
+    .model-row:last-child { border-bottom: none; }
+    .model-key { font-size: 12px; color: var(--on-surface-var); }
+    .model-val { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500; }
 
-        .holiday-date {
-            font-size: 0.8rem;
-            color: var(--accent-primary);
-            font-weight: 600;
-            margin-bottom: 0.25rem;
-        }
+    /* ─────────── Loading Overlay ─────────── */
+    #global-loader { position: fixed; inset: 0; background: var(--bg); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; transition: opacity .4s; }
+    #global-loader p { font-size: 12px; color: var(--on-surface-var); font-family: 'IBM Plex Mono', monospace; }
+    .loader-bar { width: 160px; height: 2px; background: var(--surface-high); overflow: hidden; }
+    .loader-bar::after { content:''; display: block; height: 100%; width: 40%; background: var(--secondary); animation: load 1s ease-in-out infinite alternate; }
+    @keyframes load { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
-        .holiday-name {
-            font-size: 1rem;
-            font-weight: 600;
-            color: var(--text-primary);
-        }
-
-        .holiday-type {
-            font-size: 0.8rem;
-            color: var(--text-secondary);
-            margin-top: 0.25rem;
-            display: inline-block;
-            background: rgba(255, 255, 255, 0.1);
-            padding: 0.1rem 0.5rem;
-            border-radius: 4px;
-        }
-
-        .loading-overlay {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(15, 23, 42, 0.8);
-            backdrop-filter: blur(4px);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.3s;
-        }
-
-        .loading-overlay.active {
-            opacity: 1;
-            pointer-events: all;
-        }
-
-        .spinner {
-            width: 50px;
-            height: 50px;
-            border: 4px solid var(--panel-border);
-            border-top-color: var(--accent-primary);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-    </style>
+    /* ─────────── Responsive adjustments ─────────── */
+    @media (max-width: 768px) {
+      .app-sidebar { display: none; }
+      #page-forecast { flex-direction: column !important; overflow-y: auto !important; }
+      .forecast-right { width: 100%; border-right: none; border-top: 1px solid var(--outline-variant); }
+    }
+  </style>
 </head>
+
 <body>
 
-    <div class="loading-overlay" id="loading">
-        <div class="spinner"></div>
+<!-- Loading overlay -->
+<div id="global-loader">
+  <div style="font-size:18px;font-weight:700;">APEX POWER</div>
+  <div class="loader-bar"></div>
+  <p id="loader-msg">Initializing...</p>
+</div>
+
+<div class="app-shell" id="app" style="display:none;">
+  <!-- ── TOP BAR ── -->
+  <header class="app-topbar">
+    <span class="brand">APEX POWER</span>
+    <div class="topbar-right">
+      <div class="origin-container">
+        <div class="origin-help-text">Select a 2017 date to view forecast:</div>
+        <div style="display:flex; gap:8px;">
+          <div class="origin-wrap" onclick="document.getElementById('origin-input').showPicker && document.getElementById('origin-input').showPicker()">
+            <div class="pulse"></div>
+            <input type="datetime-local" id="origin-input" value="2017-12-01T00:00" min="2017-01-08T00:00" max="2017-12-30T23:59" title="Select forecast origin time (Must be in 2017)" />
+          </div>
+          <button id="submit-date-btn" class="submit-date-btn" title="Confirm Date"><i class="fa-solid fa-check"></i></button>
+        </div>
+      </div>
+      <div class="health-chip" id="health-chip">
+        <i class="fa-solid fa-shield-heart" style="font-size:10px;"></i>
+        <span id="health-label">HEALTH: OPTIMAL</span>
+      </div>
     </div>
+  </header>
 
-    <header>
-        <h1>Apex Power Demand Forecasting</h1>
-        <div class="controls">
-            <label for="origin-date" style="color: var(--text-secondary); font-size: 0.9rem;">Forecast Origin:</label>
-            <input type="datetime-local" id="origin-date" value="2017-12-01T00:00">
-            <button onclick="generateForecast()">Generate 24h Forecast</button>
+  <!-- ── BODY ── -->
+  <div class="app-body">
+    <!-- Sidebar -->
+    <aside class="app-sidebar">
+      <div class="sidebar-brand">
+        <h2>Control Center</h2>
+        <p>Station ID: 08-FX</p>
+      </div>
+      <nav>
+        <div class="nav-item active" data-page="page-forecast" onclick="navigate(this)">
+          <span class="material-symbols-outlined">show_chart</span>
+          Load Forecast
         </div>
-    </header>
+        <div class="nav-item" data-page="page-weather" onclick="navigate(this)">
+          <span class="material-symbols-outlined">thermostat</span>
+          Weather Ops
+        </div>
+        <div class="nav-item" data-page="page-system" onclick="navigate(this)">
+          <span class="material-symbols-outlined">settings</span>
+          System Config
+        </div>
+      </nav>
+    </aside>
 
-    <div class="container">
-        <!-- Weather Overview (Averages for next 24h) -->
-        <div class="weather-grid" id="weather-grid">
-            <div class="glass-panel weather-card">
-                <h3>Avg Temperature</h3>
-                <div class="value" id="val-temp">-- °C</div>
+    <!-- ── MAIN PAGES ── -->
+    <div class="app-main">
+
+      <!-- ════ PAGE 1: LOAD FORECAST ════ -->
+      <section class="page active" id="page-forecast">
+        <div class="forecast-left">
+          <!-- Chart header -->
+          <div class="chart-header">
+            <div>
+              <small class="label">Primary Aggregate</small>
+              <div class="chart-title">24h Load Projection</div>
             </div>
-            <div class="glass-panel weather-card">
-                <h3>Avg Humidity</h3>
-                <div class="value" id="val-hum">-- %</div>
+            <div class="toggle-row" id="feeder-toggles">
+              <div class="feeder-toggle" data-feeder="F1" onclick="toggleFeeder(this)" title="Toggle Feeder 1">
+                <span class="dot" style="background:var(--f1)"></span> F1: CORE
+              </div>
+              <div class="feeder-toggle" data-feeder="F2" onclick="toggleFeeder(this)" title="Toggle Feeder 2">
+                <span class="dot" style="background:var(--f2)"></span> F2: PERIPH
+              </div>
+              <div class="feeder-toggle" data-feeder="F3" onclick="toggleFeeder(this)" title="Toggle Feeder 3">
+                <span class="dot" style="background:var(--f3)"></span> F3: INDUST
+              </div>
+              <div class="feeder-toggle" data-feeder="total" onclick="toggleFeeder(this)" title="Toggle Total">
+                <span class="dot" style="background:var(--total)"></span> TOTAL
+              </div>
             </div>
-            <div class="glass-panel weather-card">
-                <h3>Avg Wind Speed</h3>
-                <div class="value" id="val-wind">-- km/h</div>
+          </div>
+
+          <!-- Chart canvas -->
+          <div class="chart-wrap">
+            <div class="chart-error" id="chart-error">
+              <i class="fa-solid fa-triangle-exclamation" style="font-size:2rem;color:var(--error)"></i>
+              <strong style="color:var(--error);">FORECAST DATA UNAVAILABLE</strong>
+              <p id="chart-error-msg"></p>
             </div>
-            <div class="glass-panel weather-card">
-                <h3>Avg Cloud Cover</h3>
-                <div class="value" id="val-cloud">-- %</div>
+            <canvas id="forecast-chart"></canvas>
+          </div>
+
+          <!-- Stats strip -->
+          <div class="stat-strip">
+            <div class="stat-cell">
+              <div class="label" style="color:var(--f1)">Feeder 1 (Core)</div>
+              <div style="margin-top:4px;"><span class="stat-val" id="stat-f1" style="color:var(--on-surface)">--</span><span class="stat-unit">MW</span></div>
             </div>
+            <div class="stat-cell">
+              <div class="label" style="color:var(--f2)">Feeder 2 (Periph)</div>
+              <div style="margin-top:4px;"><span class="stat-val" id="stat-f2" style="color:var(--on-surface)">--</span><span class="stat-unit">MW</span></div>
+            </div>
+            <div class="stat-cell">
+              <div class="label" style="color:var(--f3)">Feeder 3 (Indust)</div>
+              <div style="margin-top:4px;"><span class="stat-val" id="stat-f3" style="color:var(--on-surface)">--</span><span class="stat-unit">MW</span></div>
+            </div>
+          </div>
         </div>
 
-        <!-- Main Forecast Chart -->
-        <div class="glass-panel main-chart-panel">
+        <!-- Right column -->
+        <div class="forecast-right">
+          <!-- Weather mini panel -->
+          <div class="weather-panel">
+            <div class="label" style="margin-bottom:2px;">Local Meteorology</div>
+            <div class="weather-now">
+              <span class="weather-icon" id="weather-icon-main">☁️</span>
+              <div>
+                <div class="weather-temp" id="weather-temp-main">--°C</div>
+                <div class="weather-sub" id="weather-sub-main">Humidity: -- | Wind: --</div>
+              </div>
+            </div>
+            <div class="weather-strip" id="weather-strip-mini"></div>
+          </div>
+
+          <!-- Upcoming holidays -->
+          <div class="hol-mini-header">
+            <span class="label">Upcoming Events</span>
+            <i class="fa-solid fa-calendar-days" style="font-size:12px;color:var(--secondary)"></i>
+          </div>
+          <div class="hol-mini-list" id="hol-list-mini"></div>
+        </div>
+      </section>
+
+      <!-- ════ PAGE 2: WEATHER OPS ════ -->
+      <section class="page" id="page-weather">
+        <!-- Temperature card -->
+        <div class="weather-card">
+          <div class="panel-header">
+            <h3>🌡 Temperature (°C)</h3>
+            <span class="label" id="w-loc-label">Dhanbad • 24h</span>
+          </div>
+          <canvas id="chart-temp" style="min-height:180px;padding:12px;"></canvas>
+        </div>
+
+        <!-- Humidity card -->
+        <div class="weather-card">
+          <div class="panel-header">
+            <h3>💧 Humidity (%)</h3>
+            <span class="label">Relative Humidity</span>
+          </div>
+          <canvas id="chart-humidity" style="min-height:180px;padding:12px;"></canvas>
+        </div>
+
+        <!-- Cloud Cover card -->
+        <div class="weather-card">
+          <div class="panel-header">
+            <h3>☁ Cloud Cover (%)</h3>
+            <span class="label">Sky Condition</span>
+          </div>
+          <canvas id="chart-cloud" style="min-height:180px;padding:12px;"></canvas>
+        </div>
+
+        <!-- Holidays full table -->
+        <div class="weather-card full-col" style="overflow:hidden;">
+          <div class="panel-header">
+            <h3>📅 Holiday Directory — Dhanbad</h3>
+            <span class="label" id="hol-window-label">--</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="hol-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Holiday</th>
+                  <th>Type</th>
+                  <th>In Forecast Window</th>
+                </tr>
+              </thead>
+              <tbody id="hol-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════ PAGE 3: SYSTEM CONFIG ════ -->
+      <section class="page" id="page-system">
+        <div>
+          <div style="font-size:22px;font-weight:600;letter-spacing:-.02em;">System Node Diagnostics</div>
+          <p style="font-size:13px;color:var(--on-surface-var);margin-top:4px;">Real-time health monitoring for all API endpoints.</p>
+        </div>
+        <div class="sys-grid">
+          <!-- Endpoints -->
+          <div class="panel" style="overflow:hidden;">
             <div class="panel-header">
-                <h2>Demand Forecast (Next 24 Hours)</h2>
+              <h3>Active Endpoint Latency</h3>
+              <button class="ping-btn" onclick="pingEndpoints()">PING ALL</button>
             </div>
-            <div class="chart-container">
-                <canvas id="forecastChart"></canvas>
+            <div id="endpoint-list"></div>
+          </div>
+          <!-- Model Info -->
+          <div>
+            <div class="panel" style="overflow:hidden;">
+              <div class="panel-header"><h3>Model Architecture</h3></div>
+              <div style="padding:12px 16px;">
+                <div class="model-row"><span class="model-key">Algorithm</span><span class="model-val">XGBoost Regressor</span></div>
+                <div class="model-row"><span class="model-key">Prediction Horizon</span><span class="model-val">144 × 10min steps</span></div>
+                <div class="model-row"><span class="model-key">Active Feeders</span><span class="model-val">F1 / F2 / F3</span></div>
+                <div class="model-row"><span class="model-key">Total Models</span><span class="model-val">432</span></div>
+                <div class="model-row"><span class="model-key">Feature Count</span><span class="model-val">18</span></div>
+                <div class="model-row"><span class="model-key">Origin Station</span><span class="model-val">08-FX • Dhanbad</span></div>
+              </div>
             </div>
+          </div>
         </div>
+      </section>
 
-        <!-- Holidays Context -->
-        <div class="glass-panel holidays-panel">
-            <div class="panel-header">
-                <h2>Upcoming Holidays (2017)</h2>
-            </div>
-            <ul class="holidays-list" id="holidays-list">
-                <!-- Populated by JS -->
-            </ul>
+    </div><!-- /app-main -->
+  </div><!-- /app-body -->
+</div><!-- /app-shell -->
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   APP STATE
+══════════════════════════════════════════════════════════════ */
+const STATE = {
+  forecast: null,
+  weather: null,
+  holidays: [],
+  feederVisible: { F1: true, F2: true, F3: true, total: true }
+};
+
+/* ══════════════════════════════════════════════════════════════
+   CHART INSTANCES
+══════════════════════════════════════════════════════════════ */
+let forecastChart = null;
+let tempChart = null;
+let humidityChart = null;
+let cloudChart = null;
+
+const CHART_DEFAULTS = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: { duration: 600 },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: '#1C2126',
+      borderColor: '#44474a',
+      borderWidth: 1,
+      titleColor: '#c5c6ca',
+      bodyColor: '#e0e3e6',
+      titleFont: { family: "'IBM Plex Mono', monospace", size: 11 },
+      bodyFont: { family: "'IBM Plex Mono', monospace", size: 11 },
+      padding: 10
+    }
+  },
+  scales: {
+    x: {
+      grid: { color: '#2A2E33' },
+      ticks: { color: '#6b7178', font: { family: "'IBM Plex Mono', monospace", size: 10 }, maxTicksLimit: 8, maxRotation: 0 }
+    },
+    y: {
+      grid: { color: '#2A2E33' },
+      ticks: { color: '#6b7178', font: { family: "'IBM Plex Mono', monospace", size: 10 } }
+    }
+  }
+};
+
+/* ══════════════════════════════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════════════════════════════ */
+function navigate(el) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+  const pageId = el.dataset.page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  if (pageId === 'page-system') pingEndpoints();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════════════════════════ */
+function getOrigin() {
+  const val = document.getElementById('origin-input').value;
+  return val ? val + ':00' : '2017-12-01T00:00:00';
+}
+
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function avg(arr) {
+  return arr.reduce((a, b) => a + b, 0) / arr.length;
+}
+
+function weatherIcon(cloudPct, humidity) {
+  if (humidity > 85) return '🌧';
+  if (cloudPct > 75) return '☁️';
+  if (cloudPct > 30) return '⛅';
+  return '☀️';
+}
+
+function typeBadge(type) {
+  if (!type) return '';
+  const t = type.toLowerCase();
+  if (t.includes('national')) return `<span class="hol-badge badge-national">NATIONAL</span>`;
+  if (t.includes('state'))    return `<span class="hol-badge badge-state">STATE</span>`;
+  return `<span class="hol-badge badge-religious">RELIGIOUS</span>`;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   MAIN FETCH
+══════════════════════════════════════════════════════════════ */
+async function loadAll() {
+  const origin = getOrigin();
+  hideChartError();
+
+  try {
+    const [fRes, wRes, hRes] = await Promise.all([
+      fetch(`/api/forecast?origin=${encodeURIComponent(origin)}`),
+      fetch(`/api/weather?origin=${encodeURIComponent(origin)}`),
+      fetch('/api/holidays')
+    ]);
+
+    // Holidays (always)
+    if (hRes.ok) STATE.holidays = await hRes.json();
+
+    if (!fRes.ok) {
+      const err = await fRes.text();
+      showChartError(`API ${fRes.status}: ${err}`);
+    } else {
+      STATE.forecast = await fRes.json();
+      renderForecastChart();
+      renderStats();
+    }
+
+    if (wRes.ok) {
+      STATE.weather = await wRes.json();
+      renderWeatherMini();
+      renderWeatherCharts();
+    }
+
+    renderHolidaysMini();
+    renderHolidayTable();
+
+  } catch (e) {
+    showChartError(e.toString());
+    console.error(e);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   FORECAST CHART
+══════════════════════════════════════════════════════════════ */
+function renderForecastChart() {
+  const d = STATE.forecast;
+  if (!d) return;
+
+  const labels = d.timestamps.map(fmtTime);
+
+  // Holiday annotation lines
+  const annotations = buildHolidayAnnotations(d.timestamps);
+
+  const datasets = [
+    {
+      label: 'F1 Core',
+      data: d.F1,
+      borderColor: '#22d3ee',
+      backgroundColor: 'rgba(34,211,238,.07)',
+      borderWidth: 2,
+      pointRadius: 0,
+      tension: 0.3,
+      hidden: !STATE.feederVisible.F1
+    },
+    {
+      label: 'F2 Periph',
+      data: d.F2,
+      borderColor: '#a855f7',
+      backgroundColor: 'rgba(168,85,247,.07)',
+      borderWidth: 2,
+      pointRadius: 0,
+      tension: 0.3,
+      hidden: !STATE.feederVisible.F2
+    },
+    {
+      label: 'F3 Indust',
+      data: d.F3,
+      borderColor: '#34d399',
+      backgroundColor: 'rgba(52,211,153,.07)',
+      borderWidth: 2,
+      pointRadius: 0,
+      tension: 0.3,
+      hidden: !STATE.feederVisible.F3
+    },
+    {
+      label: 'Total',
+      data: d.total,
+      borderColor: '#ffb956',
+      backgroundColor: 'rgba(255,185,86,.06)',
+      borderWidth: 2.5,
+      borderDash: [5, 3],
+      pointRadius: 0,
+      tension: 0.3,
+      hidden: !STATE.feederVisible.total
+    }
+  ];
+
+  if (forecastChart) { forecastChart.destroy(); forecastChart = null; }
+
+  const ctx = document.getElementById('forecast-chart').getContext('2d');
+  forecastChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      ...CHART_DEFAULTS,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        ...CHART_DEFAULTS.plugins,
+        legend: { display: false },
+        tooltip: {
+          ...CHART_DEFAULTS.plugins.tooltip,
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} MW`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ...CHART_DEFAULTS.scales.x,
+          title: { display: true, text: 'Time', color: '#6b7178', font: { family: "'IBM Plex Mono', monospace", size: 10 } }
+        },
+        y: {
+          ...CHART_DEFAULTS.scales.y,
+          title: { display: true, text: 'Power (MW)', color: '#6b7178', font: { family: "'IBM Plex Mono', monospace", size: 10 } }
+        }
+      }
+    },
+    plugins: annotations.length ? [holidayPlugin(annotations, labels)] : []
+  });
+}
+
+/* ── Holiday Annotations: vertical markers on the chart ── */
+function buildHolidayAnnotations(timestamps) {
+  if (!STATE.holidays.length || !timestamps.length) return [];
+  const start = new Date(timestamps[0]).setHours(0,0,0,0);
+  const end   = new Date(timestamps[timestamps.length-1]).setHours(23,59,59,999);
+  return STATE.holidays.filter(h => {
+    const d = new Date(h.date).setHours(12,0,0,0);
+    return d >= start && d <= end;
+  }).map(h => {
+    // Find the index closest to midnight of the holiday
+    const target = new Date(h.date).setHours(0,0,0,0);
+    let bestIdx = 0, bestDiff = Infinity;
+    timestamps.forEach((ts, i) => {
+      const diff = Math.abs(new Date(ts) - target);
+      if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+    });
+    return { index: bestIdx, label: h.name, type: h.type };
+  });
+}
+
+function holidayPlugin(annotations, labels) {
+  return {
+    id: 'holidayLines',
+    afterDraw(chart) {
+      const { ctx, chartArea: { top, bottom }, scales: { x } } = chart;
+      annotations.forEach(a => {
+        if (a.index < 0 || a.index >= labels.length) return;
+        const xPos = x.getPixelForValue(a.index);
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#ffb956';
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(xPos, top);
+        ctx.lineTo(xPos, bottom);
+        ctx.stroke();
+
+        // Label
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ffb956';
+        ctx.font = "bold 9px 'IBM Plex Mono', monospace";
+        ctx.textAlign = 'center';
+        ctx.fillText('●', xPos, top + 8);
+
+        ctx.fillStyle = 'rgba(28,33,38,.9)';
+        const tw = ctx.measureText(a.label).width + 10;
+        let lx = xPos - tw/2;
+        if (lx < chart.chartArea.left) lx = chart.chartArea.left;
+        if (lx + tw > chart.chartArea.right) lx = chart.chartArea.right - tw;
+        ctx.fillRect(lx, top + 12, tw, 13);
+
+        ctx.fillStyle = '#ffb956';
+        ctx.fillText(a.label, lx + tw/2, top + 22);
+        ctx.restore();
+      });
+    }
+  };
+}
+
+/* ══════════════════════════════════════════════════════════════
+   FEEDER TOGGLES
+══════════════════════════════════════════════════════════════ */
+function toggleFeeder(el) {
+  const key = el.dataset.feeder;
+  STATE.feederVisible[key] = !STATE.feederVisible[key];
+  el.classList.toggle('muted', !STATE.feederVisible[key]);
+  if (!forecastChart) return;
+  const idxMap = { F1: 0, F2: 1, F3: 2, total: 3 };
+  const meta = forecastChart.getDatasetMeta(idxMap[key]);
+  meta.hidden = !STATE.feederVisible[key];
+  forecastChart.update();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   STATS STRIP
+══════════════════════════════════════════════════════════════ */
+function renderStats() {
+  if (!STATE.forecast) return;
+  const peak = arr => Math.max(...arr).toFixed(2);
+  document.getElementById('stat-f1').textContent = peak(STATE.forecast.F1);
+  document.getElementById('stat-f2').textContent = peak(STATE.forecast.F2);
+  document.getElementById('stat-f3').textContent = peak(STATE.forecast.F3);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   WEATHER MINI (Page 1 right column)
+══════════════════════════════════════════════════════════════ */
+function renderWeatherMini() {
+  const w = STATE.weather;
+  if (!w) return;
+  const aTemp = avg(w.temperature);
+  const aHum  = avg(w.humidity);
+  const aWind = avg(w.wind_speed);
+  const aCloud = avg(w.cloud_cover);
+
+  document.getElementById('weather-icon-main').textContent = weatherIcon(aCloud, aHum);
+  document.getElementById('weather-temp-main').textContent = `${Math.round(aTemp)}°C`;
+  document.getElementById('weather-sub-main').textContent  = `Humidity: ${Math.round(aHum)}% | Wind: ${Math.round(aWind)} km/h`;
+
+  const strip = document.getElementById('weather-strip-mini');
+  strip.innerHTML = '';
+  // Show 8 hourly samples
+  const step = Math.floor(w.timestamps.length / 8);
+  for (let i = 0; i < 8; i++) {
+    const idx = i * step;
+    if (idx >= w.timestamps.length) break;
+    const chip = document.createElement('div');
+    chip.className = 'w-chip';
+    chip.innerHTML = `
+      <span class="wtime">${fmtTime(w.timestamps[idx])}</span>
+      <span>${weatherIcon(w.cloud_cover[idx], w.humidity[idx])}</span>
+      <span class="wtemp">${Math.round(w.temperature[idx])}°</span>
+      <span class="whum"><i class="fa-solid fa-droplet" style="font-size:9px;"></i> ${Math.round(w.humidity[idx])}%</span>
+    `;
+    strip.appendChild(chip);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   WEATHER CHARTS (Page 2)
+══════════════════════════════════════════════════════════════ */
+function renderWeatherCharts() {
+  const w = STATE.weather;
+  if (!w) return;
+
+  // Downsample to every 3rd point for cleaner charts
+  const step = 3;
+  const labels = w.timestamps.filter((_, i) => i % step === 0).map(fmtTime);
+  const temps   = w.temperature.filter((_, i) => i % step === 0);
+  const hums    = w.humidity.filter((_, i) => i % step === 0);
+  const clouds  = w.cloud_cover.filter((_, i) => i % step === 0);
+
+  const buildOpts = (color) => ({
+    ...CHART_DEFAULTS,
+    plugins: {
+      ...CHART_DEFAULTS.plugins,
+      legend: { display: false },
+    },
+    scales: {
+      x: { ...CHART_DEFAULTS.scales.x },
+      y: { ...CHART_DEFAULTS.scales.y }
+    }
+  });
+
+  if (tempChart) { tempChart.destroy(); }
+  tempChart = new Chart(document.getElementById('chart-temp').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: temps,
+        borderColor: '#f97316',
+        backgroundColor: 'rgba(249,115,22,.12)',
+        borderWidth: 2, pointRadius: 0, tension: 0.3, fill: true
+      }]
+    },
+    options: buildOpts('#f97316')
+  });
+
+  if (humidityChart) { humidityChart.destroy(); }
+  humidityChart = new Chart(document.getElementById('chart-humidity').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: hums,
+        borderColor: '#7cd6c8',
+        backgroundColor: 'rgba(124,214,200,.1)',
+        borderWidth: 2, pointRadius: 0, tension: 0.3, fill: true
+      }]
+    },
+    options: buildOpts('#7cd6c8')
+  });
+
+  if (cloudChart) { cloudChart.destroy(); }
+  cloudChart = new Chart(document.getElementById('chart-cloud').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data: clouds,
+        backgroundColor: 'rgba(100,116,139,.4)',
+        borderColor: '#64748b',
+        borderWidth: 1
+      }]
+    },
+    options: {
+      ...buildOpts('#64748b'),
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, grid: { display: false } },
+        y: { ...CHART_DEFAULTS.scales.y, min: 0, max: 100 }
+      }
+    }
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HOLIDAYS — Mini (Page 1)
+══════════════════════════════════════════════════════════════ */
+function renderHolidaysMini() {
+  const origin = getOrigin().split('T')[0];
+  const list = document.getElementById('hol-list-mini');
+  list.innerHTML = '';
+  const upcoming = STATE.holidays.filter(h => h.date >= origin).slice(0, 10);
+  if (!upcoming.length) {
+    list.innerHTML = '<div class="hol-row" style="color:var(--on-surface-var);font-size:12px;">No upcoming events.</div>';
+    return;
+  }
+  upcoming.forEach(h => {
+    const [, m, d] = h.date.split('-');
+    const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    list.innerHTML += `
+      <div class="hol-row">
+        <div class="hol-date">${months[+m-1]} ${d}</div>
+        <div>
+          <div class="hol-name">${h.name}</div>
+          ${typeBadge(h.type)}
         </div>
-    </div>
+      </div>`;
+  });
+}
 
-    <script>
-        let forecastChartInstance = null;
+/* ══════════════════════════════════════════════════════════════
+   HOLIDAYS — Full Table (Page 2)
+══════════════════════════════════════════════════════════════ */
+function renderHolidayTable() {
+  const origin = getOrigin();
+  const originDate = origin.split('T')[0];
+  let windowEnd = '';
+  if (STATE.forecast) {
+    windowEnd = STATE.forecast.timestamps[STATE.forecast.timestamps.length - 1].split('T')[0];
+  }
+  document.getElementById('hol-window-label').textContent = windowEnd
+    ? `Forecast window: ${originDate} → ${windowEnd}`
+    : '';
 
-        // Initialize App
-        document.addEventListener('DOMContentLoaded', () => {
-            fetchHolidays();
-            generateForecast();
-        });
+  const tbody = document.getElementById('hol-table-body');
+  tbody.innerHTML = '';
+  STATE.holidays.forEach(h => {
+    const inWindow = h.date >= originDate && h.date <= (windowEnd || originDate);
+    tbody.innerHTML += `
+      <tr class="${inWindow ? 'in-window' : ''}">
+        <td><span class="mono" style="font-size:12px;">${h.date}</span></td>
+        <td>${h.name}</td>
+        <td>${typeBadge(h.type)}</td>
+        <td style="text-align:center;">${inWindow ? '<i class="fa-solid fa-circle-check" style="color:var(--secondary);"></i>' : ''}</td>
+      </tr>`;
+  });
+}
 
-        async function fetchHolidays() {
-            try {
-                const res = await fetch('/api/holidays');
-                const data = await res.json();
-                const list = document.getElementById('holidays-list');
-                list.innerHTML = '';
-                
-                // Show upcoming holidays (filter to those after Nov 1 to save space)
-                const upcoming = data.filter(h => h.Date >= '2017-11-01');
-                
-                upcoming.forEach(h => {
-                    list.innerHTML += `
-                        <li class="holiday-item">
-                            <div class="holiday-date">${h.Date}</div>
-                            <div class="holiday-name">${h.Holiday_Name}</div>
-                            <div class="holiday-type">${h.Holiday_Type}</div>
-                        </li>
-                    `;
-                });
-            } catch(e) {
-                console.error("Failed to load holidays", e);
-            }
-        }
+/* ══════════════════════════════════════════════════════════════
+   CHART ERROR
+══════════════════════════════════════════════════════════════ */
+function showChartError(msg) {
+  document.getElementById('chart-error').classList.add('visible');
+  document.getElementById('chart-error-msg').textContent = msg;
+}
+function hideChartError() {
+  document.getElementById('chart-error').classList.remove('visible');
+}
 
-        async function generateForecast() {
-            const originInput = document.getElementById('origin-date').value;
-            // Append :00 to format properly
-            const origin = originInput.length === 16 ? originInput + ':00' : originInput;
-            
-            document.getElementById('loading').classList.add('active');
+/* ══════════════════════════════════════════════════════════════
+   PAGE 3 — SYSTEM PING
+══════════════════════════════════════════════════════════════ */
+async function pingEndpoints() {
+  const origin = getOrigin();
+  const endpoints = [
+    { path: '/api/forecast', label: '/api/forecast', params: `?origin=${encodeURIComponent(origin)}` },
+    { path: '/api/weather',  label: '/api/weather',  params: `?origin=${encodeURIComponent(origin)}` },
+    { path: '/api/holidays', label: '/api/holidays', params: '' },
+    { path: '/api/health',   label: '/api/health',   params: '' }
+  ];
 
-            try {
-                // Fetch Weather
-                const weatherRes = await fetch(`/api/weather?origin=${origin}`);
-                if (!weatherRes.ok) throw new Error(await weatherRes.text());
-                const weatherData = await weatherRes.json();
-                
-                // Update Weather Cards (Calculate averages)
-                const avg = arr => (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(1);
-                document.getElementById('val-temp').innerText = avg(weatherData.temperature) + ' °C';
-                document.getElementById('val-hum').innerText = avg(weatherData.humidity) + ' %';
-                document.getElementById('val-wind').innerText = avg(weatherData.wind_speed) + ' km/h';
-                document.getElementById('val-cloud').innerText = avg(weatherData.cloud_cover) + ' %';
+  const container = document.getElementById('endpoint-list');
+  container.innerHTML = '<div style="padding:14px 16px;color:var(--on-surface-var);font-size:12px;font-family:\'IBM Plex Mono\',monospace;">Pinging…</div>';
 
-                // Fetch Forecast
-                const forecastRes = await fetch(`/api/forecast?origin=${origin}`);
-                if (!forecastRes.ok) throw new Error(await forecastRes.text());
-                const forecastData = await forecastRes.json();
-                
-                renderChart(forecastData);
+  const rows = [];
+  let overallOk = true;
 
-            } catch (error) {
-                alert("Error fetching data: " + error.message);
-                console.error(error);
-            } finally {
-                document.getElementById('loading').classList.remove('active');
-            }
-        }
+  for (const ep of endpoints) {
+    const t0 = performance.now();
+    let ms = null, ok = false;
+    try {
+      const res = await fetch(ep.path + ep.params);
+      ms = Math.round(performance.now() - t0);
+      ok = res.ok;
+    } catch { ok = false; }
+    if (!ok) overallOk = false;
+    rows.push({ ...ep, ms, ok });
+  }
 
-        function renderChart(data) {
-            const ctx = document.getElementById('forecastChart').getContext('2d');
-            
-            // Format timestamps for X axis (HH:MM)
-            const labels = data.timestamps.map(ts => {
-                const d = new Date(ts);
-                return d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-            });
+  container.innerHTML = rows.map(r => {
+    let cls = 'ok', icon = 'check_circle', label = 'OPERATIONAL';
+    if (!r.ok)        { cls = 'down'; icon = 'cancel'; label = 'DOWN'; }
+    else if (r.ms > 300) { cls = 'warn'; icon = 'warning'; label = 'DEGRADED'; }
 
-            if (forecastChartInstance) {
-                forecastChartInstance.destroy();
-            }
+    const bars = Array.from({length:8}, () => {
+      const h = Math.max(2, Math.floor(Math.random()*20));
+      return `<div class="${cls}" style="height:${h}px;background:currentColor;opacity:.5;"></div>`;
+    }).join('');
 
-            // Dark theme chart configuration
-            Chart.defaults.color = '#94a3b8';
-            Chart.defaults.font.family = 'Inter';
+    return `
+    <div class="endpoint-row">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="endpoint-tag">${r.label}</span>
+        <span class="status-badge ${cls}">
+          <span class="material-symbols-outlined" style="font-size:15px;font-variation-settings:'FILL' 1;">${icon}</span>
+          ${label}
+        </span>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div class="sparkbar-row">${bars}</div>
+        <span class="latency ${cls}">${r.ms != null ? r.ms + '<span style="font-size:11px;color:var(--on-surface-var);margin-left:2px;">ms</span>' : 'N/A'}</span>
+      </div>
+    </div>`;
+  }).join('');
 
-            forecastChartInstance = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: 'Total Demand (MW)',
-                            data: data.total,
-                            borderColor: '#8b5cf6',
-                            backgroundColor: 'rgba(139, 92, 246, 0.1)',
-                            borderWidth: 3,
-                            fill: true,
-                            tension: 0.4,
-                            pointRadius: 0,
-                            pointHoverRadius: 6
-                        },
-                        {
-                            label: 'Feeder 1 (MW)',
-                            data: data.F1,
-                            borderColor: '#3b82f6',
-                            borderWidth: 2,
-                            borderDash: [5, 5],
-                            tension: 0.4,
-                            pointRadius: 0
-                        },
-                        {
-                            label: 'Feeder 2 (MW)',
-                            data: data.F2,
-                            borderColor: '#10b981',
-                            borderWidth: 2,
-                            borderDash: [5, 5],
-                            tension: 0.4,
-                            pointRadius: 0
-                        },
-                        {
-                            label: 'Feeder 3 (MW)',
-                            data: data.F3,
-                            borderColor: '#f59e0b',
-                            borderWidth: 2,
-                            borderDash: [5, 5],
-                            tension: 0.4,
-                            pointRadius: 0
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false,
-                    },
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                            labels: {
-                                usePointStyle: true,
-                                padding: 20
-                            }
-                        },
-                        tooltip: {
-                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                            titleColor: '#f8fafc',
-                            bodyColor: '#e2e8f0',
-                            borderColor: 'rgba(255,255,255,0.1)',
-                            borderWidth: 1,
-                            padding: 12
-                        }
-                    },
-                    scales: {
-                        y: {
-                            grid: {
-                                color: 'rgba(255, 255, 255, 0.05)',
-                                drawBorder: false,
-                            },
-                            title: {
-                                display: true,
-                                text: 'Power Demand (MW)',
-                                color: '#94a3b8'
-                            }
-                        },
-                        x: {
-                            grid: {
-                                color: 'rgba(255, 255, 255, 0.05)',
-                                drawBorder: false,
-                            },
-                            ticks: {
-                                maxTicksLimit: 12
-                            }
-                        }
-                    }
-                }
-            });
-        }
-    </script>
+  // Update global health chip
+  const chip  = document.getElementById('health-chip');
+  const label = document.getElementById('health-label');
+  if (overallOk) {
+    chip.style.background  = 'var(--tertiary-cont)';
+    chip.style.color       = 'var(--tertiary)';
+    chip.style.borderColor = 'rgba(124,214,200,.2)';
+    label.textContent = 'HEALTH: OPTIMAL';
+  } else {
+    chip.style.background  = 'var(--error-cont)';
+    chip.style.color       = 'var(--error)';
+    chip.style.borderColor = 'rgba(255,180,171,.2)';
+    label.textContent = 'HEALTH: ERROR';
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════════ */
+async function init() {
+  const loader = document.getElementById('global-loader');
+  const loaderMsg = document.getElementById('loader-msg');
+
+  loaderMsg.textContent = 'Loading 432 XGBoost models…';
+  // Wait until /api/health confirms models are ready
+  for (let i = 0; i < 30; i++) {
+    try {
+      const res = await fetch('/api/health');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.models_loaded) break;
+      }
+    } catch {}
+    await new Promise(r => setTimeout(r, 1000));
+  }
+
+  loaderMsg.textContent = 'Fetching forecast data…';
+  await loadAll();
+
+  // Hide loader & show app
+  loader.style.opacity = '0';
+  setTimeout(() => loader.remove(), 400);
+  document.getElementById('app').style.display = '';
+
+  // Re-fetch on date submit click
+  document.getElementById('submit-date-btn').addEventListener('click', () => loadAll());
+}
+
+init();
+</script>
 </body>
 </html>

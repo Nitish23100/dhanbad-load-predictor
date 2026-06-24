@@ -50,7 +50,17 @@ We are following a structured phase-by-phase development approach:
 └── .gitignore               # Ignored files and model artifacts
 ```
 
-## How to Run
-Currently, the pipeline is executed via the Python scripts in the `scripts/` directory in sequential order. A fully integrated Docker container and API/Frontend will be available in later phases (Phase 7 & 8).
+## Repository Structure & Submission Files
 
-> **Note:** This `README.md` will be updated iteratively as new phases are completed and pushed to GitHub.
+- **`notebooks/01_EDA_and_Data_Prep.ipynb`**: Jupyter Notebook documenting the EDA, data cleaning, feature engineering, and model justification.
+- **`app/main.py`**: Backend FastAPI code serving the forecasting endpoints.
+- **`app/static/`**: Frontend code for the interactive visualization dashboard.
+- **`Dockerfile`**: Docker configuration for seamless containerization and deployment.
+- **`README.md`**: This comprehensive document explaining the project and run instructions.
+- **`Utility_consumption.csv`**: The provided mock data file ensuring full reproducibility.
+
+## Reproducibility Pipeline
+To reproduce the machine learning models from scratch before running the dashboard:
+1. Ensure the raw `Utility_consumption.csv` is present in the project directory.
+2. Execute the Python scripts in the `scripts/` directory in sequential order (`phase1` through `phase6`) to generate features and train the XGBoost models.
+3. Start the application using either Docker or Native Python as described above.

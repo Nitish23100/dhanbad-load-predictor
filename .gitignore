@@ -1,6 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+node_modules/
+
+# Data and Models
+models/
+*.csv
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Project Specific Documentation
 UIUX.md
 time-series-forecasting.md
 data-analyst-foundations.md
 Assignment.txt
 implementation_planAIML
-models/
+advisor-notes.md
+report.md
